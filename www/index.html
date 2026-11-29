@@ -6,6 +6,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#101114">
 <title>Orbit AI</title>
+
+<!-- File readers -->
+<script src="https://cdn.jsdelivr.net/npm/mammoth@1.9.0/mammoth.browser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
 <style>
 :root{
 --bg:#101114;--panel:#191b22;--surface:#252832;
@@ -32,14 +38,14 @@ button{cursor:pointer;color:inherit}
 .topbar strong{font-size:18px}
 .iconbtn{background:transparent;border:0;padding:9px;font-size:20px}
 .spacer{flex:1}
-.messages{flex:1;overflow-y:auto;padding:22px 15px 150px}
+.messages{flex:1;overflow-y:auto;padding:22px 15px 190px}
 .welcome{text-align:center;margin:12vh auto 0;max-width:600px}
 .welcome h1{font-size:36px}
 .gradient{background:linear-gradient(90deg,#b18aff,#55b8f4);color:transparent;background-clip:text}
 .welcome p{color:var(--muted)}
 .message{max-width:800px;margin:0 auto 22px;display:flex;gap:12px;line-height:1.7}
 .avatar{width:30px;height:30px;flex-shrink:0;display:grid;place-items:center;background:var(--surface);border-radius:10px}
-.bubble{white-space:pre-wrap;overflow-wrap:anywhere;padding-top:3px}
+.bubble{white-space:pre-wrap;overflow-wrap:anywhere;padding-top:3px;min-width:0}
 .message.user .bubble{background:#302943;padding:11px 14px;border-radius:14px}
 .composer-wrap{position:absolute;bottom:0;left:0;right:0;padding:12px 14px max(12px,env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 25%)}
 .composer{max-width:800px;margin:auto;background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:10px}
@@ -51,13 +57,24 @@ button{cursor:pointer;color:inherit}
 .status{text-align:center;font-size:11px;color:var(--muted);margin-top:8px}
 .modalback{display:none;position:fixed;inset:0;background:#000b;z-index:20;align-items:center;justify-content:center;padding:16px}
 .modalback.open{display:flex}
-.modal{width:min(440px,100%);background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:20px}
+.modal{width:min(440px,100%);background:var(--panel);border:1px solid var(--border);border-radius:18px;padding:20px;max-height:90vh;overflow:auto}
 .field{display:grid;gap:8px;margin:17px 0}
 .field label{font-size:13px;color:var(--muted)}
 .field input{width:100%;padding:12px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:10px}
 .actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
 .note{font-size:11px;color:var(--muted);line-height:1.5}
-.toast{display:none;position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#333;color:white;padding:12px 16px;border-radius:12px;z-index:50;max-width:90%}
+.toast{display:none;position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#333;color:white;padding:12px 16px;border-radius:12px;z-index:50;max-width:90%;text-align:center}
+.attachments{display:flex;gap:8px;flex-wrap:wrap;padding:5px 5px 10px}
+.attachment{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:12px;display:flex;align-items:center;gap:7px;max-width:100%;overflow:hidden}
+.attachment span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.attachment button{border:0;background:transparent;color:#ff8888;font-size:17px;padding:0 2px}
+.file-preview{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.file-chip{background:var(--surface);padding:7px 9px;border-radius:9px;font-size:12px;display:flex;align-items:center;gap:6px;max-width:100%}
+.file-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
+.file-chip button{background:none;border:0;color:#ff8888;font-size:17px}
+.upload-label{font-size:22px;padding:5px 9px;border-radius:9px;cursor:pointer}
+.upload-label:active{background:var(--surface)}
+.file-note{font-size:11px;color:var(--muted);margin:5px}
 @media(max-width:700px){
 .sidebar{position:fixed;top:0;bottom:0;left:0;width:min(85vw,300px);z-index:10;transform:translateX(-110%);transition:.2s;box-shadow:8px 0 25px #0007}
 .sidebar.open{transform:translateX(0)}
@@ -67,8 +84,8 @@ button{cursor:pointer;color:inherit}
 }
 </style>
 </head>
-<body>
 
+<body>
 <div class="app">
 <aside class="sidebar" id="sidebar">
  <div class="brand"><span class="logo">O</span>Orbit AI</div>
@@ -99,9 +116,12 @@ button{cursor:pointer;color:inherit}
 
  <div class="composer-wrap">
   <div class="composer">
+   <div id="filePreview" class="file-preview"></div>
    <textarea id="prompt" rows="1" placeholder="Message Orbit AI..."></textarea>
    <div class="composer-actions">
-    <span class="hint">Enter to send · Shift + Enter for new line</span>
+    <label class="upload-label" for="fileInput" title="Attach files">＋</label>
+    <input id="fileInput" type="file" multiple hidden>
+    <span class="hint">Attach files · Enter to send</span>
     <button class="send" id="sendBtn" onclick="sendMessage()">Send ↑</button>
    </div>
   </div>
@@ -117,7 +137,7 @@ button{cursor:pointer;color:inherit}
    <label>Google Gemini API key</label>
    <input id="apiKey" type="password" placeholder="Paste your API key here">
    <button class="secondary" onclick="toggleKey()">Show / Hide API key</button>
-   <small class="note">Get a key from Google AI Studio. It is saved locally on this device. Do not share it.</small>
+   <small class="note">Your key is saved locally on this device. Do not share it.</small>
   </div>
   <div class="actions">
    <button class="secondary" onclick="closeSettings()">Cancel</button>
@@ -129,7 +149,6 @@ button{cursor:pointer;color:inherit}
   <p class="note" id="testStatus"></p>
  </div>
 </div>
-
 <div class="toast" id="toast"></div>
 
 <script>
@@ -139,22 +158,28 @@ button{cursor:pointer;color:inherit}
 const MODEL="gemini-3.5-flash-lite";
 const CHAT_KEY="orbit_chats_v1";
 const API_KEY="orbit_gemini_key_v1";
+const MAX_FILE_SIZE=15*1024*1024;
+const MAX_TOTAL_SIZE=18*1024*1024;
 
 let chats=[];
 let currentChat=null;
 let busy=false;
+let selectedFiles=[];
 
 const $=id=>document.getElementById(id);
 
 function toast(message){
  $("toast").textContent=message;
  $("toast").style.display="block";
- setTimeout(()=>$("toast").style.display="none",3500);
+ clearTimeout(window.orbitToastTimer);
+ window.orbitToastTimer=setTimeout(()=>$("toast").style.display="none",4000);
 }
 
 function load(){
- try{chats=JSON.parse(localStorage.getItem(CHAT_KEY)||"[]");}
- catch(e){chats=[];}
+ try{
+  chats=JSON.parse(localStorage.getItem(CHAT_KEY)||"[]");
+  if(!Array.isArray(chats))chats=[];
+ }catch(e){chats=[];}
  renderHistory();
 }
 
@@ -171,6 +196,8 @@ function getChat(){
 function newChat(){
  if(busy)return;
  currentChat=null;
+ selectedFiles=[];
+ renderFiles();
  renderMessages();
  renderHistory();
  closeMenu();
@@ -180,6 +207,8 @@ function newChat(){
 function openChat(id){
  if(busy)return;
  currentChat=id;
+ selectedFiles=[];
+ renderFiles();
  renderMessages();
  renderHistory();
  closeMenu();
@@ -218,11 +247,64 @@ function renderMessages(){
   avatar.textContent=m.role==="user"?"You":"✦";
   const bubble=document.createElement("div");
   bubble.className="bubble";
-  bubble.textContent=m.text;
+  bubble.textContent=m.text||"";
+  if(m.files&&m.files.length){
+   const files=document.createElement("div");
+   files.className="attachments";
+   m.files.forEach(name=>{
+    const item=document.createElement("div");
+    item.className="attachment";
+    item.textContent="📎 "+name;
+    files.appendChild(item);
+   });
+   bubble.appendChild(files);
+  }
   row.append(avatar,bubble);
   box.appendChild(row);
  });
  box.scrollTop=box.scrollHeight;
+}
+
+function renderFiles(){
+ const box=$("filePreview");
+ box.innerHTML="";
+ selectedFiles.forEach((file,index)=>{
+  const chip=document.createElement("div");
+  chip.className="file-chip";
+  const name=document.createElement("span");
+  name.textContent="📎 "+file.name;
+  const remove=document.createElement("button");
+  remove.textContent="×";
+  remove.onclick=()=>{
+   selectedFiles.splice(index,1);
+   renderFiles();
+  };
+  chip.append(name,remove);
+  box.appendChild(chip);
+ });
+}
+
+function addFiles(fileList){
+ const incoming=Array.from(fileList||[]);
+ if(!incoming.length)return;
+
+ for(const file of incoming){
+  if(file.size>MAX_FILE_SIZE){
+   toast(file.name+" is larger than 15 MB.");
+   continue;
+  }
+  if(selectedFiles.some(f=>f.name===file.name&&f.size===file.size)){
+   continue;
+  }
+  const total=selectedFiles.reduce((n,f)=>n+f.size,0)+file.size;
+  if(total>MAX_TOTAL_SIZE){
+   toast("Attachments together must be under 18 MB.");
+   continue;
+  }
+  selectedFiles.push(file);
+ }
+ renderFiles();
+ $("fileInput").value="";
 }
 
 function openSettings(){
@@ -254,13 +336,35 @@ function toggleKey(){
  input.type=input.type==="password"?"text":"password";
 }
 
+function getKey(){
+ return localStorage.getItem(API_KEY)||"";
+}
+
+async function apiRequest(contents){
+ const key=getKey();
+ if(!key)throw new Error("No API key saved. Open Settings first.");
+
+ const response=await fetch(
+  "https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+":generateContent?key="+encodeURIComponent(key),
+  {
+   method:"POST",
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({contents:contents})
+  }
+ );
+ const data=await response.json();
+ if(!response.ok)throw new Error(data?.error?.message||"HTTP "+response.status);
+ const answer=data?.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("");
+ if(!answer)throw new Error("Gemini returned no text response.");
+ return answer;
+}
+
 async function testConnection(){
  const key=$("apiKey").value.trim();
  if(!key){
   $("testStatus").textContent="Paste your API key first.";
   return;
  }
-
  $("testStatus").textContent="Testing connection...";
  try{
   const response=await fetch(
@@ -279,121 +383,202 @@ async function testConnection(){
  }
 }
 
+/* Read a file as base64 for Gemini inline data */
+function readDataURL(file){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve(reader.result);
+  reader.onerror=()=>reject(new Error("Could not read "+file.name));
+  reader.readAsDataURL(file);
+ });
+
+}
+
+/* Read a file as text */
+function readText(file){
+ return new Promise((resolve,reject)=>{
+  const reader=new FileReader();
+  reader.onload=()=>resolve(String(reader.result||""));
+  reader.onerror=()=>reject(new Error("Could not read "+file.name));
+  reader.readAsText(file);
+ });
+
+}
+
+function dataPart(dataURL,mime){
+ const base64=dataURL.split(",")[1];
+ if(!base64)throw new Error("Could not encode attachment.");
+ return {inline_data:{mime_type:mime,data:base64}};
+}
+
+function isTextFile(file){
+ return /\.(txt|md|csv|tsv|json|xml|html|htm|css|js|mjs|c|cpp|h|hpp|java|py|pyw|rb|php|sql|sh|bat|log|yaml|yml|ini|toml|tex|svg)$/i.test(file.name)
+ || (file.type&&file.type.startsWith("text/"));
+}
+
+async function extractPPTX(file){
+ if(!window.JSZip)throw new Error("PowerPoint reader did not load. Connect to the internet and reopen Orbit.");
+ const zip=await JSZip.loadAsync(file);
+ const names=Object.keys(zip.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/i.test(n));
+ names.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+ let output="";
+ for(const name of names){
+  const xml=await zip.files[name].async("text");
+  const doc=new DOMParser().parseFromString(xml,"text/xml");
+  const texts=Array.from(doc.getElementsByTagName("a:t")).map(n=>n.textContent);
+  output+="\n"+name+"\n"+texts.join(" ")+"\n";
+ }
+ return output;
+}
+
+async function extractZIP(file){
+ if(!window.JSZip)throw new Error("ZIP reader did not load. Connect to the internet and reopen Orbit.");
+ const zip=await JSZip.loadAsync(file);
+ let output="";
+ const entries=Object.values(zip.files).filter(f=>!f.dir&&!f.name.startsWith("__MACOSX/"));
+ for(const entry of entries.slice(0,40)){
+  if(/\.(txt|md|csv|json|xml|html|js|css|py|log)$/i.test(entry.name)){
+   const text=await entry.async("text");
+   output+="\n--- "+entry.name+" ---\n"+text.slice(0,15000)+"\n";
+  }
+ }
+ if(!output)throw new Error("This ZIP has no readable text files.");
+ return output;
+}
+
+async function extractFile(file,parts){
+ const name=file.name;
+ const lower=name.toLowerCase();
+ const mime=file.type||"application/octet-stream";
+
+ // Images, PDFs, audio and video are sent as media.
+ if(mime.startsWith("image/")||mime==="application/pdf"||
+    mime.startsWith("audio/")||mime.startsWith("video/")){
+  const data=await readDataURL(file);
+  parts.push(dataPart(data,mime));
+  return "media";
+ }
+
+ // Text, source code and structured text.
+ if(isTextFile(file)){
+  const text=await readText(file);
+  parts.push({text:"\n\nFILE: "+name+"\n"+text.slice(0,100000)});
+  return "text";
+ }
+
+ // Word DOCX.
+ if(lower.endsWith(".docx")){
+  if(!window.mammoth)throw new Error("Word reader did not load. Connect to the internet and reopen Orbit.");
+  const buffer=await file.arrayBuffer();
+  const result=await mammoth.extractRawText({arrayBuffer:buffer});
+  parts.push({text:"\n\nWORD DOCUMENT: "+name+"\n"+result.value.slice(0,100000)});
+  return "text";
+ }
+
+ // Excel spreadsheets.
+ if(lower.endsWith(".xlsx")||lower.endsWith(".xls")){
+  if(!window.XLSX)throw new Error("Excel reader did not load. Connect to the internet and reopen Orbit.");
+  const buffer=await file.arrayBuffer();
+  const workbook=XLSX.read(buffer,{type:"array"});
+  let output="";
+  workbook.SheetNames.forEach(sheet=>{
+   output+="\nSHEET: "+sheet+"\n";
+   output+=XLSX.utils.sheet_to_csv(workbook.Sheets[sheet]).slice(0,30000);
+  });
+  parts.push({text:"\n\nSPREADSHEET: "+name+"\n"+output.slice(0,100000)});
+  return "text";
+ }
+
+ // PowerPoint PPTX.
+ if(lower.endsWith(".pptx")){
+  const text=await extractPPTX(file);
+  parts.push({text:"\n\nPRESENTATION: "+name+"\n"+text.slice(0,100000)});
+  return "text";
+ }
+
+ // RTF basic extraction.
+ if(lower.endsWith(".rtf")){
+  let text=await readText(file);
+  text=text.replace(/\\par[d]?/g,"\n").replace(/\\'[0-9a-f]{2}/gi," ").replace(/\\[a-z]+-?\d* ?/gi,"").replace(/[{}]/g,"");
+  parts.push({text:"\n\nRTF DOCUMENT: "+name+"\n"+text.slice(0,100000)});
+  return "text";
+ }
+
+ // ZIP text extraction.
+ if(lower.endsWith(".zip")){
+  const text=await extractZIP(file);
+  parts.push({text:"\n\nZIP ARCHIVE CONTENTS: "+name+"\n"+text.slice(0,100000)});
+  return "text";
+ }
+
+ throw new Error("Orbit can select "+name+", but cannot yet read this format directly. Convert it to PDF, DOCX, XLSX, PPTX or TXT first.");
+}
+
 async function sendMessage(){
  if(busy)return;
- const text=$("prompt").value.trim();
- if(!text)return;
 
- const key=localStorage.getItem(API_KEY);
+ const text=$("prompt").value.trim();
+ if(!text&&!selectedFiles.length)return;
+
+ const key=getKey();
  if(!key){
   toast("First add your API key in Settings.");
   openSettings();
   return;
  }
 
+ const filesToSend=[...selectedFiles];
+
  if(!currentChat){
   currentChat=String(Date.now());
   chats.push({
    id:currentChat,
-   title:text.slice(0,35),
+   title:(text||filesToSend[0]?.name||"New chat").slice(0,35),
    messages:[],
    updated:Date.now()
   });
  }
 
  const chat=getChat();
- chat.messages.push({role:"user",text:text});
+ const userText=text||"Please analyse the attached file(s).";
+ const names=filesToSend.map(f=>f.name);
+
+ chat.messages.push({
+  role:"user",
+  text:userText,
+  files:names
+ });
+
  chat.updated=Date.now();
  $("prompt").value="";
+ selectedFiles=[];
+ renderFiles();
  renderMessages();
  save();
 
  busy=true;
  $("sendBtn").disabled=true;
  $("sendBtn").textContent="...";
- $("status").textContent="Orbit is thinking...";
+ $("status").textContent="Preparing attachments...";
 
  try{
-  const history=chat.messages.slice(-20).map(m=>({
+  const contents=chat.messages.slice(-20).map(m=>({
    role:m.role==="assistant"?"model":"user",
-   parts:[{text:m.text}]
+   parts:[{text:m.text||""}]
   }));
 
-  const response=await fetch(
-   "https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+":generateContent?key="+encodeURIComponent(key),
-   {
-    method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({contents:history})
-   }
-  );
+  const lastParts=contents[contents.length-1].parts;
 
-  const data=await response.json();
-  if(!response.ok)throw new Error(data?.error?.message||"Request failed: "+response.status);
+  for(let i=0;i<filesToSend.length;i++){
+   const file=filesToSend[i];
+   $("status").textContent="Reading "+file.name+"...";
+   await extractFile(file,lastParts);
+  }
 
-  const answer=data?.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("");
-  if(!answer)throw new Error("No answer returned. Please try again.");
+  $("status").textContent="Sending to Gemini...";
+
+  const answer=await apiRequest(contents);
 
   chat.messages.push({role:"assistant",text:answer});
   chat.updated=Date.now();
-  save();
-  renderMessages();
-  $("status").textContent="Ready";
- }catch(e){
-  chat.messages.push({role:"assistant",text:"Sorry, something went wrong:\n"+e.message});
-  save();
-  renderMessages();
-  $("status").textContent="Connection error";
- }finally{
-  busy=false;
-  $("sendBtn").disabled=false;
-  $("sendBtn").textContent="Send ↑";
-  $("prompt").focus();
- }
-}
-
-function goBack(){
- if($("settingsModal").classList.contains("open")){
-  closeSettings();
-  return;
- }
- if($("sidebar").classList.contains("open")){
-  closeMenu();
-  return;
- }
- newChat();
-}
-
-function toggleMenu(){
- $("sidebar").classList.toggle("open");
-}
-
-function closeMenu(){
- $("sidebar").classList.remove("open");
-}
-
-$("prompt").addEventListener("keydown",function(e){
- if(e.key==="Enter"&&!e.shiftKey){
-  e.preventDefault();
-  sendMessage();
- }
-});
-
-window.newChat=newChat;
-window.openChat=openChat;
-window.openSettings=openSettings;
-window.closeSettings=closeSettings;
-window.saveSettings=saveSettings;
-window.toggleKey=toggleKey;
-window.testConnection=testConnection;
-window.sendMessage=sendMessage;
-window.goBack=goBack;
-window.toggleMenu=toggleMenu;
-
-load();
-$("status").textContent="App ready. Open Settings to add your API key.";
-
-})();
-</script>
-</body>
-</html>
+  sav
