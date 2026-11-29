@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101010">
+<meta name="description" content="A personal AI study assistant">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Orbit AI</title>
+<style>
+:root{color-scheme:dark;--bg:#101010;--panel:#181818;--panel2:#222;--line:#2d2d2d;--text:#f1f1f1;--muted:#a0a0a0;--accent:#d6f36a;--user:#252525}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.55 Inter,system-ui,-apple-system,Segoe UI,sans-serif;height:100dvh;overflow:hidden}
+button,input,textarea,select{font:inherit;color:inherit}button{cursor:pointer}
+.app{display:flex;height:100dvh}.sidebar{width:270px;background:#151515;border-right:1px solid var(--line);display:flex;flex-direction:column;padding:14px;gap:12px;transition:.2s;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;padding:8px 4px}.logo{width:30px;height:30px;border-radius:11px;background:var(--accent);color:#111;display:grid;place-items:center;font-weight:900}
+.newchat,.sidebtn{border:1px solid var(--line);background:transparent;border-radius:12px;padding:10px 12px;text-align:left}.newchat{background:#202020}.sidehead{font-size:11px;color:var(--muted);letter-spacing:.12em;padding:8px 5px 0}.history{overflow:auto;flex:1}.chatitem{display:flex;align-items:center;gap:6px;padding:9px 10px;border-radius:9px;color:#ddd;cursor:pointer;white-space:nowrap;overflow:hidden}.chatitem.active,.chatitem:hover{background:#262626}.chatitem span{overflow:hidden;text-overflow:ellipsis;flex:1}.chatitem button{border:0;background:transparent;color:#888;padding:2px}
+.profile{border-top:1px solid var(--line);padding-top:12px;display:flex;gap:10px;align-items:center}.avatar{width:32px;height:32px;border-radius:50%;background:#333;display:grid;place-items:center}
+.main{min-width:0;flex:1;display:flex;flex-direction:column;position:relative}.topbar{height:58px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid #222}.topleft{display:flex;gap:10px;align-items:center}.iconbtn{border:0;background:transparent;padding:8px;border-radius:9px;color:#ccc}.iconbtn:hover{background:#262626}.model{background:transparent;border:1px solid var(--line);padding:7px 10px;border-radius:10px;color:#ddd;font-size:13px}
+.chat{flex:1;overflow:auto;padding:28px 18px 160px}.welcome{max-width:760px;margin:12vh auto 0;text-align:center}.welcome h1{font-size:clamp(28px,5vw,42px);line-height:1.15;margin:0 0 12px}.welcome p{color:var(--muted);margin:0 0 28px}.suggestions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:left}.suggestion{border:1px solid var(--line);background:#171717;padding:14px;border-radius:14px;color:#ddd}.suggestion b{display:block;margin-bottom:4px}.suggestion small{color:var(--muted)}
+.messages{max-width:800px;margin:auto;display:flex;flex-direction:column;gap:24px}.msg{display:flex;gap:12px;align-items:flex-start}.msg.user{justify-content:flex-end}.bubble{max-width:min(100%,700px);padding:12px 16px;border-radius:18px;white-space:pre-wrap;overflow-wrap:anywhere}.assistant .bubble{padding-left:0}.user .bubble{background:var(--user)}.msg .who{width:30px;height:30px;flex:0 0 30px;border-radius:50%;display:grid;place-items:center;background:#292929;font-size:13px}.msg.user .who{display:none}.bubble img{max-width:220px;max-height:220px;object-fit:contain;border-radius:12px;display:block;margin-bottom:8px}.actions{display:flex;gap:6px;margin-top:8px}.actions button{font-size:12px;color:var(--muted);background:transparent;border:0;padding:4px}
+.composerwrap{position:absolute;bottom:0;left:0;right:0;padding:18px 18px max(18px,env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--bg) 20%)}.composer{max-width:800px;margin:auto;border:1px solid #3a3a3a;background:#1b1b1b;border-radius:22px;padding:10px 12px;box-shadow:0 8px 35px #0008}.preview{display:flex;gap:8px;flex-wrap:wrap}.preview img{height:65px;width:65px;object-fit:cover;border-radius:10px}.entry{display:flex;align-items:flex-end;gap:8px}.entry textarea{flex:1;resize:none;background:transparent;border:0;outline:0;max-height:180px;padding:8px 4px;min-height:42px}.send{background:var(--accent);color:#111;border:0;width:38px;height:38px;border-radius:50%;font-weight:800}.send:disabled{opacity:.4}.hint{text-align:center;color:#777;font-size:11px;margin-top:8px}
+.overlay{position:fixed;inset:0;background:#0009;display:none;z-index:10;align-items:center;justify-content:center;padding:16px}.overlay.open{display:flex}.modal{width:min(540px,100%);max-height:90dvh;overflow:auto;background:#191919;border:1px solid #333;border-radius:18px;padding:20px}.modal h2{margin:0 0 14px}.field{display:flex;flex-direction:column;gap:6px;margin:13px 0}.field label{font-size:13px;color:#bbb}.field input,.field select,.field textarea{background:#101010;border:1px solid #383838;border-radius:10px;padding:10px;outline:none}.field small{color:#888}.modalfoot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.primary,.secondary{border:0;border-radius:10px;padding:9px 14px}.primary{background:var(--accent);color:#111}.secondary{background:#303030}.status{font-size:12px;color:#aaa;min-height:18px}.mobilemenu{display:none}
+@media(max-width:700px){.sidebar{position:absolute;inset:0 auto 0 0;width:min(300px,85vw);transform:translateX(-105%);box-shadow:20px 0 60px #0008}.sidebar.open{transform:translateX(0)}.mobilemenu{display:inline-block}.chat{padding:20px 13px 150px}.suggestions{grid-template-columns:1fr}.welcome{margin-top:9vh}.topbar{padding:0 10px}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar" id="sidebar">
+ <div class="brand"><div class="logo">O</div> Orbit AI</div>
+ <button class="newchat" id="newChat">＋ &nbsp; New chat</button>
+ <div class="sidehead">YOUR CHATS</div><div class="history" id="history"></div>
+ <button class="sidebtn" id="settingsBtn">⚙ &nbsp; Settings</button>
+ <div class="profile"><div class="avatar">S</div><div><b>Personal workspace</b><div style="font-size:11px;color:#888">Saved on this device</div></div></div>
+</aside>
+<main class="main">
+ <header class="topbar"><div class="topleft"><button class="iconbtn mobilemenu" id="menuBtn">☰</button><select class="model" id="modelSelect" title="Model"><option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite · Free tier</option></select></div><button class="iconbtn" id="topSettings" title="Settings">⚙</button></header>
+ <section class="chat" id="chat"><div class="welcome" id="welcome"><h1>What are we learning today?</h1><p>Your personal study partner. Start with a question, a photo, or a topic.</p><div class="suggestions">
+ <button class="suggestion" data-prompt="Teach me Physics from absolute zero, one concept at a time. Start with the foundations."><b>⚛ Learn Physics</b><small>Start from absolute zero</small></button>
+ <button class="suggestion" data-prompt="Explain this topic in simple language, then give me solved examples and practice questions."><b>✍ Understand a topic</b><small>Simple explanations and examples</small></button>
+ <button class="suggestion" data-prompt="Make a realistic exam revision plan for me. Ask me for my subjects and exam dates if needed."><b>📚 Exam preparation</b><small>Plan revision and practice</small></button>
+ <button class="suggestion" data-prompt="Quiz me with 10 questions, one at a time. Explain every answer I get wrong."><b>🧠 Test my knowledge</b><small>Practice and learn from mistakes</small></button>
+ </div></div><div class="messages" id="messages"></div></section>
+ <div class="composerwrap"><div class="composer"><div class="preview" id="preview"></div><div class="entry"><button class="iconbtn" id="attach" title="Attach image">＋</button><input id="fileInput" type="file" accept="image/*" multiple hidden><textarea id="prompt" rows="1" placeholder="Message Orbit AI…"></textarea><button class="send" id="send" disabled>↑</button></div></div><div class="hint">AI can make mistakes. Check important exam answers against your syllabus.</div></div>
+</main>
+</div>
+<div class="overlay" id="settingsOverlay"><div class="modal">
+ <h2>Settings</h2><div class="status">Your preferences and chats stay in this browser's local storage.</div>
+ <div class="field"><label>Google Gemini API key</label><input id="apiKey" type="password" placeholder="Paste your API key"><small>Get a free key from Google AI Studio. The key stays on this device. Never share it.</small></div>
+ <div class="field"><label>Model</label><select id="settingsModel"><option value="gemini-2.5-flash-lite">Gemini 2.5 Flash-Lite (free tier)</option></select></div>
+ <div class="field"><label>Assistant instructions</label><textarea id="instructions" rows="4" placeholder="e.g. Teach me patiently from beginner level. Use simple examples."></textarea></div>
+ <div class="field"><label>Appearance</label><select id="theme"><option value="dark">Dark</option><option value="light">Light</option><option value="system">System default (dark fallback)</option></select></div>
+ <div class="field"><label>Data</label><button class="secondary" id="exportBtn">Export chat history (JSON)</button></div>
+ <div class="status" id="settingsStatus"></div>
+ <div class="modalfoot"><button class="secondary" id="closeSettings">Close</button><button class="primary" id="saveSettings">Save settings</button></div>
+</div></div>
+<script>
+const $=id=>document.getElementById(id);
+const KEY='orbit-ai-v1';
+let state=JSON.parse(localStorage.getItem(KEY)||'{"chats":[],"current":null,"settings":{"model":"gemini-2.5-flash-lite","instructions":"","theme":"dark"}}');
+let attachments=[];
+function save(){localStorage.setItem(KEY,JSON.stringify(state));}
+function current(){return state.chats.find(c=>c.id===state.current)}
+function newChat(){const c={id:crypto.randomUUID(),title:'New chat',messages:[],updated:Date.now()};state.chats.unshift(c);state.current=c.id;save();render();}
+function renderHistory(){const el=$('history');el.innerHTML='';state.chats.forEach(c=>{const row=document.createElement('div');row.className='chatitem'+(c.id===state.current?' active':'');const name=document.createElement('span');name.textContent=c.title;name.onclick=()=>{state.current=c.id;save();render()};const del=document.createElement('button');del.textContent='×';del.title='Delete chat';del.onclick=e=>{e.stopPropagation();if(confirm('Delete this conversation?')){state.chats=state.chats.filter(x=>x.id!==c.id);if(state.current===c.id)state.current=state.chats[0]?.id||null;save();render()}};row.append(name,del);el.append(row)});}
+function render(){renderHistory();const c=current();$('messages').innerHTML='';$('welcome').style.display=c&&c.messages.length?'none':'block';if(c)c.messages.forEach((m,i)=>addMessageDOM(m,i));$('chat').scrollTop=$('chat').scrollHeight;}
+function addMessageDOM(m,i){const wrap=document.createElement('div');wrap.className='msg '+(m.role==='user'?'user':'assistant');if(m.role!=='user'){const who=document.createElement('div');who.className='who';who.textContent='O';wrap.append(who)}const bubble=document.createElement('div');bubble.className='bubble';if(m.images?.length)m.images.forEach(src=>{const im=document.createElement('img');im.src=src;bubble.append(im)});const text=document.createElement('div');text.textContent=m.text||'';bubble.append(text);if(m.role==='assistant'){const acts=document.createElement('div');acts.className='actions';const copy=document.createElement('button');copy.textContent='Copy';copy.onclick=()=>navigator.clipboard?.writeText(m.text||'');acts.append(copy);bubble.append(acts)}wrap.append(bubble);$('messages').append(wrap);}
+function showSettings(){$('apiKey').value=localStorage.getItem('orbit-key')||'';$('instructions').value=state.settings.instructions||'';$('settingsModel').value=state.settings.model||'gemini-2.5-flash-lite';$('modelSelect').value=$('settingsModel').value;$('theme').value=state.settings.theme||'dark';$('settingsOverlay').classList.add('open')}
+function setTheme(t){if(t==='light'){document.documentElement.style.setProperty('--bg','#f6f6f6');document.documentElement.style.setProperty('--panel','#fff');document.documentElement.style.setProperty('--text','#171717');document.documentElement.style.setProperty('--user','#e9e9e9');document.body.style.color='#171717'}else{['--bg','--panel','--text','--user'].forEach((v,i)=>document.documentElement.style.removeProperty(v));document.body.style.color=''}}
+$('newChat').onclick=newChat;$('settingsBtn').onclick=showSettings;$('topSettings').onclick=showSettings;$('closeSettings').onclick=()=>$('settingsOverlay').classList.remove('open');
+$('saveSettings').onclick=()=>{localStorage.setItem('orbit-key',$('apiKey').value.trim());state.settings={model:$('settingsModel').value,instructions:$('instructions').value,theme:$('theme').value};save();setTheme(state.settings.theme);$('modelSelect').value=state.settings.model;$('settingsStatus').textContent='Settings saved on this device.';};
+$('modelSelect').onchange=e=>{state.settings.model=e.target.value;save()};
+$('attach').onclick=()=>$('fileInput').click();
+$('fileInput').onchange=async e=>{for(const f of [...e.target.files]){if(!f.type.startsWith('image/'))continue;if(f.size>8*1024*1024){alert('Please choose images under 8 MB each.');continue}const data=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(f)});attachments.push(data)}renderPreview();e.target.value=''};
+function renderPreview(){$('preview').innerHTML='';attachments.forEach((src,i)=>{const im=document.createElement('img');im.src=src;im.title='Tap to remove';im.onclick=()=>{attachments.splice(i,1);renderPreview()};$('preview').append(im)})}
+$('prompt').addEventListener('input',()=>{const t=$('prompt');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,180)+'px';$('send').disabled=!t.value.trim()&&!attachments.length});
+$('prompt').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+$('send').onclick=send;
+async function send(){const text=$('prompt').value.trim();if(!text&&!attachments.length)return;const apiKey=localStorage.getItem('orbit-key');if(!apiKey){showSettings();$('settingsStatus').textContent='Add your free Gemini API key to start chatting.';return}
+if(!current())newChat();const c=current();const imgs=attachments.slice();const user={role:'user',text,images:imgs};c.messages.push(user);if(c.title==='New chat')c.title=(text||'Image question').slice(0,38);c.updated=Date.now();attachments=[];$('prompt').value='';$('prompt').style.height='auto';$('send').disabled=true;renderPreview();render();const placeholder={role:'assistant',text:'Thinking…'};c.messages.push(placeholder);render();
+try{
+ const contents=c.messages.slice(0,-1).map(m=>({role:m.role==='assistant'?'model':'user',parts:[...(m.text?[{text:m.text}]:[]),...(m.images||[]).map(src=>({inline_data:{mime_type:src.slice(5,src.indexOf(';')),data:src.split(',')[1]}}))]}));
+ const system=state.settings.instructions||'You are a patient, accurate study assistant. Explain concepts clearly, step by step, and adapt to the learner. For calculations, show working and units. If uncertain, say so.';
+ const resp=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.settings.model)}:generateContent?key=${encodeURIComponent(apiKey)}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system_instruction:{parts:[{text:system}]},contents,generationConfig:{temperature:0.6,maxOutputTokens:4096}})});
+ const data=await resp.json();if(!resp.ok)throw new Error(data.error?.message||`Request failed (${resp.status})`);
+ const answer=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||'I could not generate a response. Please try again.';
+ c.messages[c.messages.length-1].text=answer;
+}catch(err){c.messages[c.messages.length-1].text='Error: '+err.message+'\n\nCheck your API key, internet connection, and free-tier quota in Google AI Studio.'}
+save();render();}
+$('exportBtn').onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='orbit-ai-chat-history.json';a.click();URL.revokeObjectURL(a.href)};
+$('menuBtn').onclick=()=>$('sidebar').classList.toggle('open');
+document.querySelectorAll('.suggestion').forEach(b=>b.onclick=()=>{$('prompt').value=b.dataset.prompt;$('send').disabled=false;$('prompt').focus()});
+if('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});if(state.settings.theme)setTheme(state.settings.theme);if(!state.current&&state.chats.length)state.current=state.chats[0].id;if(!state.current)newChat();else render();
+</script>
+</body></html>
