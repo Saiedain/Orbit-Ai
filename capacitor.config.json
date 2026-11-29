@@ -1,0 +1,6 @@
+{
+  "appId": "com.orbitai.personal",
+  "appName": "Orbit AI",
+  "webDir": "www",
+  "bundledWebRuntime": false
+}
