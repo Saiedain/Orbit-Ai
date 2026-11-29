@@ -7,7 +7,6 @@
 <meta name="theme-color" content="#101114">
 <title>Orbit AI</title>
 
-<!-- File readers -->
 <script src="https://cdn.jsdelivr.net/npm/mammoth@1.9.0/mammoth.browser.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
@@ -65,16 +64,13 @@ button{cursor:pointer;color:inherit}
 .note{font-size:11px;color:var(--muted);line-height:1.5}
 .toast{display:none;position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:#333;color:white;padding:12px 16px;border-radius:12px;z-index:50;max-width:90%;text-align:center}
 .attachments{display:flex;gap:8px;flex-wrap:wrap;padding:5px 5px 10px}
-.attachment{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:12px;display:flex;align-items:center;gap:7px;max-width:100%;overflow:hidden}
-.attachment span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.attachment button{border:0;background:transparent;color:#ff8888;font-size:17px;padding:0 2px}
+.attachment{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:8px 10px;font-size:12px;max-width:100%;overflow:hidden}
 .file-preview{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .file-chip{background:var(--surface);padding:7px 9px;border-radius:9px;font-size:12px;display:flex;align-items:center;gap:6px;max-width:100%}
 .file-chip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
 .file-chip button{background:none;border:0;color:#ff8888;font-size:17px}
 .upload-label{font-size:22px;padding:5px 9px;border-radius:9px;cursor:pointer}
 .upload-label:active{background:var(--surface)}
-.file-note{font-size:11px;color:var(--muted);margin:5px}
 @media(max-width:700px){
 .sidebar{position:fixed;top:0;bottom:0;left:0;width:min(85vw,300px);z-index:10;transform:translateX(-110%);transition:.2s;box-shadow:8px 0 25px #0007}
 .sidebar.open{transform:translateX(0)}
@@ -89,22 +85,22 @@ button{cursor:pointer;color:inherit}
 <div class="app">
 <aside class="sidebar" id="sidebar">
  <div class="brand"><span class="logo">O</span>Orbit AI</div>
- <button class="primary" onclick="newChat()">＋ New chat</button>
+ <button class="primary" id="newChatBtn">＋ New chat</button>
  <small>CHAT HISTORY</small>
  <div class="history" id="history"></div>
  <div class="sidebottom">
-  <button class="secondary" onclick="openSettings()">⚙ Settings / API key</button>
+  <button class="secondary" id="settingsBtn">⚙ Settings / API key</button>
   <small class="note">Your chats are saved on this device.</small>
  </div>
 </aside>
 
 <main class="main">
  <header class="topbar">
-  <button class="iconbtn" onclick="goBack()">←</button>
-  <button class="iconbtn" onclick="toggleMenu()">☰</button>
+  <button class="iconbtn" id="backBtn" aria-label="Back">←</button>
+  <button class="iconbtn" id="menuBtn" aria-label="Menu">☰</button>
   <strong>Orbit AI</strong>
   <span class="spacer"></span>
-  <button class="iconbtn" onclick="newChat()">＋</button>
+  <button class="iconbtn" id="newChatTopBtn" aria-label="New chat">＋</button>
  </header>
 
  <section class="messages" id="messages">
@@ -122,7 +118,7 @@ button{cursor:pointer;color:inherit}
     <label class="upload-label" for="fileInput" title="Attach files">＋</label>
     <input id="fileInput" type="file" multiple hidden>
     <span class="hint">Attach files · Enter to send</span>
-    <button class="send" id="sendBtn" onclick="sendMessage()">Send ↑</button>
+    <button class="send" id="sendBtn">Send ↑</button>
    </div>
   </div>
   <div class="status" id="status">Open Settings to add your API key.</div>
@@ -135,16 +131,16 @@ button{cursor:pointer;color:inherit}
   <h2>Settings</h2>
   <div class="field">
    <label>Google Gemini API key</label>
-   <input id="apiKey" type="password" placeholder="Paste your API key here">
-   <button class="secondary" onclick="toggleKey()">Show / Hide API key</button>
+   <input id="apiKey" type="password" placeholder="Paste your API key here" autocomplete="off">
+   <button class="secondary" id="toggleKeyBtn">Show / Hide API key</button>
    <small class="note">Your key is saved locally on this device. Do not share it.</small>
   </div>
   <div class="actions">
-   <button class="secondary" onclick="closeSettings()">Cancel</button>
-   <button class="primary" onclick="saveSettings()">Save API key</button>
+   <button class="secondary" id="cancelSettingsBtn">Cancel</button>
+   <button class="primary" id="saveSettingsBtn">Save API key</button>
   </div>
   <div class="actions">
-   <button class="secondary" onclick="testConnection()">Test connection</button>
+   <button class="secondary" id="testConnectionBtn">Test connection</button>
   </div>
   <p class="note" id="testStatus"></p>
  </div>
@@ -152,433 +148,487 @@ button{cursor:pointer;color:inherit}
 <div class="toast" id="toast"></div>
 
 <script>
-(function(){
 "use strict";
 
-const MODEL="gemini-3.5-flash-lite";
-const CHAT_KEY="orbit_chats_v1";
-const API_KEY="orbit_gemini_key_v1";
-const MAX_FILE_SIZE=15*1024*1024;
-const MAX_TOTAL_SIZE=18*1024*1024;
+const MODEL = "gemini-3.5-flash-lite";
+const CHAT_KEY = "orbit_chats_v1";
+const API_KEY = "orbit_gemini_key_v1";
+const MAX_FILE_SIZE = 15 * 1024 * 1024;
+const MAX_TOTAL_SIZE = 18 * 1024 * 1024;
 
-let chats=[];
-let currentChat=null;
-let busy=false;
-let selectedFiles=[];
+let chats = [];
+let currentChat = null;
+let busy = false;
+let selectedFiles = [];
 
-const $=id=>document.getElementById(id);
+const $ = id => document.getElementById(id);
 
-function toast(message){
- $("toast").textContent=message;
- $("toast").style.display="block";
+function toast(message) {
+ const box = $("toast");
+ box.textContent = message;
+ box.style.display = "block";
  clearTimeout(window.orbitToastTimer);
- window.orbitToastTimer=setTimeout(()=>$("toast").style.display="none",4000);
+ window.orbitToastTimer = setTimeout(() => {
+  box.style.display = "none";
+ }, 4000);
 }
 
-function load(){
- try{
-  chats=JSON.parse(localStorage.getItem(CHAT_KEY)||"[]");
-  if(!Array.isArray(chats))chats=[];
- }catch(e){chats=[];}
+function setStatus(message) {
+ $("status").textContent = message;
+}
+
+function closeMenu() {
+ $("sidebar").classList.remove("open");
+}
+
+function toggleMenu() {
+ $("sidebar").classList.toggle("open");
+}
+
+function goBack() {
+ if ($("settingsModal").classList.contains("open")) {
+  closeSettings();
+  return;
+ }
+ if ($("sidebar").classList.contains("open")) {
+  closeMenu();
+  return;
+ }
+ newChat();
+}
+
+function loadChats() {
+ try {
+  const stored = JSON.parse(localStorage.getItem(CHAT_KEY) || "[]");
+  chats = Array.isArray(stored) ? stored : [];
+ } catch (error) {
+  chats = [];
+ }
  renderHistory();
 }
 
-function save(){
- try{localStorage.setItem(CHAT_KEY,JSON.stringify(chats));}
- catch(e){toast("Could not save chats. Device storage may be full.");}
+function saveChats() {
+ try {
+  localStorage.setItem(CHAT_KEY, JSON.stringify(chats));
+ } catch (error) {
+  toast("Could not save chats. Device storage may be full.");
+ }
  renderHistory();
 }
 
-function getChat(){
- return chats.find(c=>c.id===currentChat)||null;
+function getChat() {
+ return chats.find(chat => chat.id === currentChat) || null;
 }
 
-function newChat(){
- if(busy)return;
- currentChat=null;
- selectedFiles=[];
+function newChat() {
+ if (busy) return;
+ currentChat = null;
+ selectedFiles = [];
  renderFiles();
  renderMessages();
  renderHistory();
  closeMenu();
+ $("prompt").value = "";
  $("prompt").focus();
 }
 
-function openChat(id){
- if(busy)return;
- currentChat=id;
- selectedFiles=[];
+function openChat(id) {
+ if (busy) return;
+ currentChat = id;
+ selectedFiles = [];
  renderFiles();
  renderMessages();
  renderHistory();
  closeMenu();
 }
 
-function renderHistory(){
- const box=$("history");
- box.innerHTML="";
- [...chats].reverse().forEach(chat=>{
-  const b=document.createElement("button");
-  b.className="chatitem"+(chat.id===currentChat?" active":"");
-  b.textContent=chat.title||"New chat";
-  b.onclick=()=>openChat(chat.id);
-  box.appendChild(b);
+function renderHistory() {
+ const box = $("history");
+ box.innerHTML = "";
+
+ [...chats].reverse().forEach(chat => {
+  const button = document.createElement("button");
+  button.className = "chatitem" + (chat.id === currentChat ? " active" : "");
+  button.textContent = chat.title || "New chat";
+  button.addEventListener("click", () => openChat(chat.id));
+  box.appendChild(button);
  });
 }
 
-function renderMessages(){
- const box=$("messages");
- box.innerHTML="";
- const chat=getChat();
+function renderMessages() {
+ const box = $("messages");
+ box.innerHTML = "";
+ const chat = getChat();
 
- if(!chat||!chat.messages.length){
-  const welcome=document.createElement("div");
-  welcome.className="welcome";
-  welcome.innerHTML='<h1>What can I help you <span class="gradient">explore?</span></h1><p>Your AI assistant. Ask anything.</p>';
+ if (!chat || !Array.isArray(chat.messages) || !chat.messages.length) {
+  const welcome = document.createElement("div");
+  welcome.className = "welcome";
+  welcome.innerHTML = '<h1>What can I help you <span class="gradient">explore?</span></h1><p>Your AI assistant. Ask anything.</p>';
   box.appendChild(welcome);
   return;
  }
 
- chat.messages.forEach(m=>{
-  const row=document.createElement("div");
-  row.className="message "+m.role;
-  const avatar=document.createElement("div");
-  avatar.className="avatar";
-  avatar.textContent=m.role==="user"?"You":"✦";
-  const bubble=document.createElement("div");
-  bubble.className="bubble";
-  bubble.textContent=m.text||"";
-  if(m.files&&m.files.length){
-   const files=document.createElement("div");
-   files.className="attachments";
-   m.files.forEach(name=>{
-    const item=document.createElement("div");
-    item.className="attachment";
-    item.textContent="📎 "+name;
+ chat.messages.forEach(message => {
+  const row = document.createElement("div");
+  row.className = "message " + message.role;
+
+  const avatar = document.createElement("div");
+  avatar.className = "avatar";
+  avatar.textContent = message.role === "user" ? "You" : "✦";
+
+  const bubble = document.createElement("div");
+  bubble.className = "bubble";
+  bubble.textContent = message.text || "";
+
+  if (message.files && message.files.length) {
+   const files = document.createElement("div");
+   files.className = "attachments";
+   message.files.forEach(name => {
+    const item = document.createElement("div");
+    item.className = "attachment";
+    item.textContent = "📎 " + name;
     files.appendChild(item);
    });
    bubble.appendChild(files);
   }
-  row.append(avatar,bubble);
+
+  row.append(avatar, bubble);
   box.appendChild(row);
  });
- box.scrollTop=box.scrollHeight;
+ box.scrollTop = box.scrollHeight;
 }
 
-function renderFiles(){
- const box=$("filePreview");
- box.innerHTML="";
- selectedFiles.forEach((file,index)=>{
-  const chip=document.createElement("div");
-  chip.className="file-chip";
-  const name=document.createElement("span");
-  name.textContent="📎 "+file.name;
-  const remove=document.createElement("button");
-  remove.textContent="×";
-  remove.onclick=()=>{
-   selectedFiles.splice(index,1);
+function renderFiles() {
+ const box = $("filePreview");
+ box.innerHTML = "";
+
+ selectedFiles.forEach((file, index) => {
+  const chip = document.createElement("div");
+  chip.className = "file-chip";
+
+  const name = document.createElement("span");
+  name.textContent = "📎 " + file.name;
+
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.textContent = "×";
+  remove.setAttribute("aria-label", "Remove " + file.name);
+  remove.addEventListener("click", () => {
+   selectedFiles.splice(index, 1);
    renderFiles();
-  };
-  chip.append(name,remove);
+  });
+
+  chip.append(name, remove);
   box.appendChild(chip);
  });
 }
 
-function addFiles(fileList){
- const incoming=Array.from(fileList||[]);
- if(!incoming.length)return;
+function addFiles(fileList) {
+ const incoming = Array.from(fileList || []);
+ if (!incoming.length) return;
 
- for(const file of incoming){
-  if(file.size>MAX_FILE_SIZE){
-   toast(file.name+" is larger than 15 MB.");
+ for (const file of incoming) {
+  if (file.size > MAX_FILE_SIZE) {
+   toast(file.name + " is larger than 15 MB.");
    continue;
   }
-  if(selectedFiles.some(f=>f.name===file.name&&f.size===file.size)){
-   continue;
-  }
-  const total=selectedFiles.reduce((n,f)=>n+f.size,0)+file.size;
-  if(total>MAX_TOTAL_SIZE){
+
+  if (selectedFiles.some(existing =>
+   existing.name === file.name && existing.size === file.size
+  )) continue;
+
+  const total = selectedFiles.reduce((sum, item) => sum + item.size, 0) + file.size;
+  if (total > MAX_TOTAL_SIZE) {
    toast("Attachments together must be under 18 MB.");
    continue;
   }
+
   selectedFiles.push(file);
  }
+
  renderFiles();
- $("fileInput").value="";
+ $("fileInput").value = "";
 }
 
-function openSettings(){
- $("apiKey").value=localStorage.getItem(API_KEY)||"";
- $("testStatus").textContent="";
+function openSettings() {
+ $("apiKey").value = localStorage.getItem(API_KEY) || "";
+ $("testStatus").textContent = "";
  $("settingsModal").classList.add("open");
  closeMenu();
 }
 
-function closeSettings(){
+function closeSettings() {
  $("settingsModal").classList.remove("open");
 }
 
-function saveSettings(){
- const key=$("apiKey").value.trim();
- if(!key){
+function saveSettings() {
+ const key = $("apiKey").value.trim();
+
+ if (!key) {
   toast("Please paste your API key first.");
   return;
  }
- try{localStorage.setItem(API_KEY,key);}
- catch(e){toast("Could not save the API key.");return;}
+
+ try {
+  localStorage.setItem(API_KEY, key);
+ } catch (error) {
+  toast("Could not save the API key.");
+  return;
+ }
+
+ setStatus("API key saved. You can now chat.");
  toast("API key saved on this device.");
- $("status").textContent="API key saved. You can now test the connection.";
  closeSettings();
 }
 
-function toggleKey(){
- const input=$("apiKey");
- input.type=input.type==="password"?"text":"password";
+function toggleKey() {
+ const input = $("apiKey");
+ input.type = input.type === "password" ? "text" : "password";
 }
 
-function getKey(){
- return localStorage.getItem(API_KEY)||"";
+function getKey() {
+ try {
+  return localStorage.getItem(API_KEY) || "";
+ } catch (error) {
+  return "";
+ }
 }
 
-async function apiRequest(contents){
- const key=getKey();
- if(!key)throw new Error("No API key saved. Open Settings first.");
-
- const response=await fetch(
-  "https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+":generateContent?key="+encodeURIComponent(key),
+async function callGemini(contents, key) {
+ const response = await fetch(
+  "https://generativelanguage.googleapis.com/v1beta/models/" +
+  MODEL + ":generateContent?key=" + encodeURIComponent(key),
   {
-   method:"POST",
-   headers:{"Content-Type":"application/json"},
-   body:JSON.stringify({contents:contents})
+   method: "POST",
+   headers: { "Content-Type": "application/json" },
+   body: JSON.stringify({ contents })
   }
  );
- const data=await response.json();
- if(!response.ok)throw new Error(data?.error?.message||"HTTP "+response.status);
- const answer=data?.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("");
- if(!answer)throw new Error("Gemini returned no text response.");
+
+ const data = await response.json();
+
+ if (!response.ok) {
+  throw new Error(data?.error?.message || "Gemini request failed: HTTP " + response.status);
+ }
+
+ const answer = data?.candidates?.[0]?.content?.parts
+  ?.map(part => part.text || "")
+  .join("");
+
+ if (!answer) {
+  throw new Error("Gemini returned no text response.");
+ }
+
  return answer;
 }
 
-async function testConnection(){
- const key=$("apiKey").value.trim();
- if(!key){
-  $("testStatus").textContent="Paste your API key first.";
+async function testConnection() {
+ const key = $("apiKey").value.trim();
+
+ if (!key) {
+  $("testStatus").textContent = "Paste your API key first.";
   return;
  }
- $("testStatus").textContent="Testing connection...";
- try{
-  const response=await fetch(
-   "https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+":generateContent?key="+encodeURIComponent(key),
-   {
-    method:"POST",
-    headers:{"Content-Type":"application/json"},
-    body:JSON.stringify({contents:[{parts:[{text:"Reply with exactly: Orbit connection successful."}]}]})
-   }
+
+ $("testConnectionBtn").disabled = true;
+ $("testStatus").textContent = "Testing connection...";
+
+ try {
+  await callGemini(
+   [{ role: "user", parts: [{ text: "Reply with exactly: Orbit connection successful." }] }],
+   key
   );
-  const data=await response.json();
-  if(!response.ok)throw new Error(data?.error?.message||"HTTP "+response.status);
-  $("testStatus").textContent="✓ Connection successful! Save your key.";
- }catch(e){
-  $("testStatus").textContent="Connection failed: "+e.message;
+  $("testStatus").textContent = "✓ Connection successful! Tap Save API key.";
+ } catch (error) {
+  $("testStatus").textContent = "Connection failed: " + error.message;
+ } finally {
+  $("testConnectionBtn").disabled = false;
  }
 }
 
-/* Read a file as base64 for Gemini inline data */
-function readDataURL(file){
- return new Promise((resolve,reject)=>{
-  const reader=new FileReader();
-  reader.onload=()=>resolve(reader.result);
-  reader.onerror=()=>reject(new Error("Could not read "+file.name));
+function readDataURL(file) {
+ return new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result || ""));
+  reader.onerror = () => reject(new Error("Could not read " + file.name));
   reader.readAsDataURL(file);
  });
-
 }
 
-/* Read a file as text */
-function readText(file){
- return new Promise((resolve,reject)=>{
-  const reader=new FileReader();
-  reader.onload=()=>resolve(String(reader.result||""));
-  reader.onerror=()=>reject(new Error("Could not read "+file.name));
+function readText(file) {
+ return new Promise((resolve, reject) => {
+  const reader = new FileReader();
+  reader.onload = () => resolve(String(reader.result || ""));
+  reader.onerror = () => reject(new Error("Could not read " + file.name));
   reader.readAsText(file);
  });
-
 }
 
-function dataPart(dataURL,mime){
- const base64=dataURL.split(",")[1];
- if(!base64)throw new Error("Could not encode attachment.");
- return {inline_data:{mime_type:mime,data:base64}};
+function dataPart(dataURL, mime) {
+ const base64 = dataURL.split(",")[1];
+ if (!base64) throw new Error("Could not encode attachment.");
+ return { inline_data: { mime_type: mime, data: base64 } };
 }
 
-function isTextFile(file){
+function isTextFile(file) {
  return /\.(txt|md|csv|tsv|json|xml|html|htm|css|js|mjs|c|cpp|h|hpp|java|py|pyw|rb|php|sql|sh|bat|log|yaml|yml|ini|toml|tex|svg)$/i.test(file.name)
- || (file.type&&file.type.startsWith("text/"));
+  || (file.type && file.type.startsWith("text/"));
 }
 
-async function extractPPTX(file){
- if(!window.JSZip)throw new Error("PowerPoint reader did not load. Connect to the internet and reopen Orbit.");
- const zip=await JSZip.loadAsync(file);
- const names=Object.keys(zip.files).filter(n=>/^ppt\/slides\/slide\d+\.xml$/i.test(n));
- names.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
- let output="";
- for(const name of names){
-  const xml=await zip.files[name].async("text");
-  const doc=new DOMParser().parseFromString(xml,"text/xml");
-  const texts=Array.from(doc.getElementsByTagName("a:t")).map(n=>n.textContent);
-  output+="\n"+name+"\n"+texts.join(" ")+"\n";
+async function extractPPTX(file) {
+ if (!window.JSZip) {
+  throw new Error("PowerPoint reader did not load. Check your internet connection and reopen Orbit.");
  }
+
+ const zip = await JSZip.loadAsync(file);
+ const names = Object.keys(zip.files)
+  .filter(name => /^ppt\/slides\/slide\d+\.xml$/i.test(name))
+  .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+
+ let output = "";
+
+ for (const name of names) {
+  const xml = await zip.files[name].async("text");
+  const doc = new DOMParser().parseFromString(xml, "text/xml");
+  const texts = Array.from(doc.getElementsByTagName("a:t"))
+   .map(node => node.textContent);
+  output += "\n" + name + "\n" + texts.join(" ") + "\n";
+ }
+
+ if (!output) throw new Error("No readable slide text found in this presentation.");
  return output;
 }
 
-async function extractZIP(file){
- if(!window.JSZip)throw new Error("ZIP reader did not load. Connect to the internet and reopen Orbit.");
- const zip=await JSZip.loadAsync(file);
- let output="";
- const entries=Object.values(zip.files).filter(f=>!f.dir&&!f.name.startsWith("__MACOSX/"));
- for(const entry of entries.slice(0,40)){
-  if(/\.(txt|md|csv|json|xml|html|js|css|py|log)$/i.test(entry.name)){
-   const text=await entry.async("text");
-   output+="\n--- "+entry.name+" ---\n"+text.slice(0,15000)+"\n";
+async function extractZIP(file) {
+ if (!window.JSZip) {
+  throw new Error("ZIP reader did not load. Check your internet connection and reopen Orbit.");
+ }
+
+ const zip = await JSZip.loadAsync(file);
+ let output = "";
+
+ const entries = Object.values(zip.files)
+  .filter(entry => !entry.dir && !entry.name.startsWith("__MACOSX/"));
+
+ for (const entry of entries.slice(0, 40)) {
+  if (/\.(txt|md|csv|json|xml|html|js|css|py|log)$/i.test(entry.name)) {
+   const text = await entry.async("text");
+   output += "\n--- " + entry.name + " ---\n" + text.slice(0, 15000) + "\n";
   }
  }
- if(!output)throw new Error("This ZIP has no readable text files.");
+
+ if (!output) throw new Error("This ZIP has no readable text files.");
  return output;
 }
 
-async function extractFile(file,parts){
- const name=file.name;
- const lower=name.toLowerCase();
- const mime=file.type||"application/octet-stream";
+async function extractFile(file, parts) {
+ const name = file.name;
+ const lower = name.toLowerCase();
+ const mime = file.type || "application/octet-stream";
 
- // Images, PDFs, audio and video are sent as media.
- if(mime.startsWith("image/")||mime==="application/pdf"||
-    mime.startsWith("audio/")||mime.startsWith("video/")){
-  const data=await readDataURL(file);
-  parts.push(dataPart(data,mime));
-  return "media";
+ if (mime.startsWith("image/") ||
+     mime === "application/pdf" ||
+     mime.startsWith("audio/") ||
+     mime.startsWith("video/")) {
+  const data = await readDataURL(file);
+  parts.push(dataPart(data, mime));
+  return;
  }
 
- // Text, source code and structured text.
- if(isTextFile(file)){
-  const text=await readText(file);
-  parts.push({text:"\n\nFILE: "+name+"\n"+text.slice(0,100000)});
-  return "text";
+ if (isTextFile(file)) {
+  const text = await readText(file);
+  parts.push({ text: "\n\nFILE: " + name + "\n" + text.slice(0, 100000) });
+  return;
  }
 
- // Word DOCX.
- if(lower.endsWith(".docx")){
-  if(!window.mammoth)throw new Error("Word reader did not load. Connect to the internet and reopen Orbit.");
-  const buffer=await file.arrayBuffer();
-  const result=await mammoth.extractRawText({arrayBuffer:buffer});
-  parts.push({text:"\n\nWORD DOCUMENT: "+name+"\n"+result.value.slice(0,100000)});
-  return "text";
+ if (lower.endsWith(".docx")) {
+  if (!window.mammoth) {
+   throw new Error("Word reader did not load. Check your internet connection and reopen Orbit.");
+  }
+  const buffer = await file.arrayBuffer();
+  const result = await window.mammoth.extractRawText({ arrayBuffer: buffer });
+  parts.push({ text: "\n\nWORD DOCUMENT: " + name + "\n" + result.value.slice(0, 100000) });
+  return;
  }
 
- // Excel spreadsheets.
- if(lower.endsWith(".xlsx")||lower.endsWith(".xls")){
-  if(!window.XLSX)throw new Error("Excel reader did not load. Connect to the internet and reopen Orbit.");
-  const buffer=await file.arrayBuffer();
-  const workbook=XLSX.read(buffer,{type:"array"});
-  let output="";
-  workbook.SheetNames.forEach(sheet=>{
-   output+="\nSHEET: "+sheet+"\n";
-   output+=XLSX.utils.sheet_to_csv(workbook.Sheets[sheet]).slice(0,30000);
+ if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) {
+  if (!window.XLSX) {
+   throw new Error("Excel reader did not load. Check your internet connection and reopen Orbit.");
+  }
+
+  const workbook = window.XLSX.read(await file.arrayBuffer(), { type: "array" });
+  let output = "";
+
+  workbook.SheetNames.forEach(sheet => {
+   output += "\nSHEET: " + sheet + "\n";
+   output += window.XLSX.utils.sheet_to_csv(workbook.Sheets[sheet]).slice(0, 30000);
   });
-  parts.push({text:"\n\nSPREADSHEET: "+name+"\n"+output.slice(0,100000)});
-  return "text";
+
+  parts.push({ text: "\n\nSPREADSHEET: " + name + "\n" + output.slice(0, 100000) });
+  return;
  }
 
- // PowerPoint PPTX.
- if(lower.endsWith(".pptx")){
-  const text=await extractPPTX(file);
-  parts.push({text:"\n\nPRESENTATION: "+name+"\n"+text.slice(0,100000)});
-  return "text";
+ if (lower.endsWith(".pptx")) {
+  const text = await extractPPTX(file);
+  parts.push({ text: "\n\nPRESENTATION: " + name + "\n" + text.slice(0, 100000) });
+  return;
  }
 
- // RTF basic extraction.
- if(lower.endsWith(".rtf")){
-  let text=await readText(file);
-  text=text.replace(/\\par[d]?/g,"\n").replace(/\\'[0-9a-f]{2}/gi," ").replace(/\\[a-z]+-?\d* ?/gi,"").replace(/[{}]/g,"");
-  parts.push({text:"\n\nRTF DOCUMENT: "+name+"\n"+text.slice(0,100000)});
-  return "text";
+ if (lower.endsWith(".rtf")) {
+  let text = await readText(file);
+  text = text.replace(/\\par[d]?/g, "\n")
+   .replace(/\\'[0-9a-f]{2}/gi, " ")
+   .replace(/\\[a-z]+-?\d* ?/gi, "")
+   .replace(/[{}]/g, "");
+  parts.push({ text: "\n\nRTF DOCUMENT: " + name + "\n" + text.slice(0, 100000) });
+  return;
  }
 
- // ZIP text extraction.
- if(lower.endsWith(".zip")){
-  const text=await extractZIP(file);
-  parts.push({text:"\n\nZIP ARCHIVE CONTENTS: "+name+"\n"+text.slice(0,100000)});
-  return "text";
+ if (lower.endsWith(".zip")) {
+  const text = await extractZIP(file);
+  parts.push({ text: "\n\nZIP ARCHIVE CONTENTS: " + name + "\n" + text.slice(0, 100000) });
+  return;
  }
 
- throw new Error("Orbit can select "+name+", but cannot yet read this format directly. Convert it to PDF, DOCX, XLSX, PPTX or TXT first.");
+ throw new Error(
+  "Orbit can select " + name +
+  ", but cannot read this format directly. Convert it to PDF, DOCX, XLSX, PPTX or TXT first."
+ );
 }
 
-async function sendMessage(){
- if(busy)return;
+async function sendMessage() {
+ if (busy) return;
 
- const text=$("prompt").value.trim();
- if(!text&&!selectedFiles.length)return;
+ const text = $("prompt").value.trim();
+ if (!text && !selectedFiles.length) return;
 
- const key=getKey();
- if(!key){
+ const key = getKey();
+
+ if (!key) {
   toast("First add your API key in Settings.");
   openSettings();
   return;
  }
 
- const filesToSend=[...selectedFiles];
+ const filesToSend = [...selectedFiles];
 
- if(!currentChat){
-  currentChat=String(Date.now());
+ if (!currentChat) {
+  currentChat = String(Date.now());
   chats.push({
-   id:currentChat,
-   title:(text||filesToSend[0]?.name||"New chat").slice(0,35),
-   messages:[],
-   updated:Date.now()
+   id: currentChat,
+   title: (text || filesToSend[0]?.name || "New chat").slice(0, 35),
+   messages: [],
+   updated: Date.now()
   });
  }
 
- const chat=getChat();
- const userText=text||"Please analyse the attached file(s).";
- const names=filesToSend.map(f=>f.name);
+ const chat = getChat();
+ if (!chat) {
+  toast("Could not open this chat. Start a new chat.");
+  return;
+ }
 
- chat.messages.push({
-  role:"user",
-  text:userText,
-  files:names
- });
+ const userText = text || "Please analyse the attached file(s).";
+ const names = filesToSend.map(file => file.name);
 
- chat.updated=Date.now();
- $("prompt").value="";
- selectedFiles=[];
- renderFiles();
- renderMessages();
- save();
-
- busy=true;
- $("sendBtn").disabled=true;
- $("sendBtn").textContent="...";
- $("status").textContent="Preparing attachments...";
-
- try{
-  const contents=chat.messages.slice(-20).map(m=>({
-   role:m.role==="assistant"?"model":"user",
-   parts:[{text:m.text||""}]
-  }));
-
-  const lastParts=contents[contents.length-1].parts;
-
-  for(let i=0;i<filesToSend.length;i++){
-   const file=filesToSend[i];
-   $("status").textContent="Reading "+file.name+"...";
-   await extractFile(file,lastParts);
-  }
-
-  $("status").textContent="Sending to Gemini...";
-
-  const answer=await apiRequest(contents);
-
-  chat.messages.push({role:"assistant",text:answer});
-  chat.updated=Date.now();
-  sav
+ chat.message
